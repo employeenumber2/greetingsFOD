@@ -7,10 +7,10 @@
   <meta name="description" content="Greetings from Outer Darkness. Read Chapter 1, learn Reformed Deseret in First Principles, or open the Cache.">
   <title>Greetings from Outer Darkness</title>
   <link rel="icon" href="assets/cactus.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="vocabulary.js"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="vocabulary.js?v=2"></script>
   <script defer src="planet.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -23,7 +23,10 @@
   </svg>
 
   <header class="top">
-    <a class="brand" href="#home" aria-label="cactOS home"><img src="assets/cactus.svg" width="25" height="30" alt="">cactOS</a>
+    <a class="brand" href="#home" aria-label="cactOS home">
+      <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg>
+      <img src="assets/cactus.svg" width="25" height="30" alt="">cactOS
+    </a>
     <div class="settings">
       <button id="sound" aria-label="Sound" aria-pressed="false">
         <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
@@ -60,7 +63,7 @@
       <h1 tabindex="-1"><span data-text>Greetings from</span> <span data-text>Outer Darkness</span></h1>
       <p id="echo" class="shaw" aria-hidden="true">𐑜𐑮𐑰𐑑𐑦𐑙𐑟 𐑓𐑮𐑪𐑥 𐑬𐑑𐑼 𐑛𐑸𐑒𐑯𐑩𐑕</p>
       <nav aria-label="Main menu" class="menu">
-        <a href="#chapter"><span class="number">01</span><span data-text>Chapter 1</span><small data-text>Book One</small><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a href="#chapter"><span class="number">01</span><span data-text>Chapter 1</span><small id="bookmark" data-text>Book One</small><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
         <a href="#principles"><span class="number">02</span><span data-text>First Principles</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
         <a href="#cache"><span class="number">03</span><span data-text>Cache</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
       </nav>
@@ -71,7 +74,7 @@
     <a class="back" href="#home"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg><span data-text>Main menu</span></a>
     <section id="chapter" hidden>
       <div id="cover" class="postcard-layout">
-        <img class="postcard" src="assets/neffs-gondola.webp" width="1536" height="1024" alt="A gondola crosses a snowy mountain valley beneath an orange sun.">
+        <img class="postcard" loading="lazy" src="assets/neffs-gondola.webp" width="1536" height="1024" alt="A gondola crosses a snowy mountain valley beneath an orange sun.">
         <div class="caption">
           <p class="eyebrow" data-text>Book One / Chapter 1</p>
           <h2 tabindex="-1" data-text>Neffs Gondola</h2>
@@ -100,7 +103,7 @@
         </div>
         <div class="reader-controls">
           <button id="previous" aria-label="Previous page"><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
-          <button id="page-count" aria-label="Back to title page"></button>
+          <span id="page-count" aria-live="polite"></span>
           <button id="next"><span data-text>Next</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
         </div>
       </article>
@@ -108,13 +111,19 @@
 
     <section id="principles" hidden>
       <h2 tabindex="-1" data-text>First Principles</h2>
-      <div id="lesson">
+      <div id="study">
+        <p data-text>Read “Chapter One” in Reformed Deseret. The orange letters show each sound.</p>
+        <div id="sound-key"></div>
+        <button class="action" id="practice"><span data-text>Start practice</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></button>
+      </div>
+      <div id="lesson" hidden>
         <p data-text>Which sound does this letter make?</p>
         <div id="letter" class="shaw"></div>
-        <div id="answers"></div>
-        <p id="feedback" role="status"></p>
+        <div id="answers" role="group" aria-labelledby="letter"></div>
+        <p id="feedback" role="status"><span data-text></span><span id="example"></span></p>
         <div class="lesson-tools">
           <span id="score"></span>
+          <button id="reference" data-text>Sound key</button>
           <button id="reveal" data-text>Show answer</button>
           <button id="advance" hidden><span data-text>Next</span><svg aria-hidden="true" class="icon"><use href="#arrow"/></svg></button>
         </div>
@@ -124,14 +133,17 @@
         <h3>Chapter One</h3>
         <p id="result"></p>
         <a class="action" href="#chapter"><span data-text>Read Chapter 1</span><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-        <button id="replay" data-text>Play again</button>
+        <div class="replay-tools">
+          <button id="retry" data-text>Practice missed sounds</button>
+          <button id="replay" data-text>Play again</button>
+        </div>
       </div>
     </section>
 
     <section id="cache" hidden>
       <div class="postcard-layout">
         <button id="card" aria-label="Flip postcard" aria-pressed="false">
-          <img class="postcard" src="assets/neffs-gondola.webp" width="1536" height="1024" alt="Neffs Gondola postcard">
+          <img class="postcard" loading="lazy" src="assets/neffs-gondola.webp" width="1536" height="1024" alt="Neffs Gondola postcard">
           <span class="reverse" hidden>
             <span class="eyebrow" data-text>Greetings from Outer Darkness</span>
             <span class="stamp"><img src="assets/cactus.svg" alt="" width="26"></span>
@@ -170,7 +182,8 @@
       <button data-command="home"><code>home</code><span data-text>Return to the main menu</span></button>
     </div>
     <p data-text>Press and hold, then release to switch between English and Reformed Deseret. You can also use the globe.</p>
-    <p data-text>Reformed Deseret uses the Shavian alphabet. Type a word to see how it sounds in this script.</p>
+    <p data-text>Swipe the sample text or use the arrow keys to turn pages. Your place is saved on this device.</p>
+    <p data-text>Reformed Deseret uses the Shavian alphabet. Type a common word to see its spelling.</p>
   </dialog>
   <noscript>Enable JavaScript for the reader, game and postcard collection.</noscript>
 </body>

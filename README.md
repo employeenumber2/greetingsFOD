@@ -17,12 +17,31 @@ Visit [the local preview](http://127.0.0.1:4173). The site uses plain HTML, CSS 
 | Command | Destination |
 | --- | --- |
 | `read` or `1` | Chapter 1, a postcard and three sample pages |
-| `play` or `2` | First Principles, an eight-sound lesson on “Chapter One” |
+| `play` or `2` | First Principles, a sound key and eight practice questions for “Chapter One” |
 | `cache` or `3` | The Neffs Gondola postcard, with a downloadable front |
 | `home` | Main menu |
 | `help` or `?` | Command reference |
 
-Tap the globe or hold and release anywhere outside the prompt to switch scripts. The reader also accepts the left and right arrow keys. The browser stores the reading position, script and type size locally when storage is available. Sound starts only on request.
+Tap the globe or hold and release anywhere outside the prompt to switch scripts. Sound starts only on request.
+
+- Swipe the sample text, use the arrows, or press the left and right arrow keys to turn pages. The home menu shows your saved page. Finish clears the bookmark. The browser stores the reading position, script and type size locally when storage is available.
+- In First Principles, review the orange letters in each example, then start practice. Choose answers by touch or with keys 1 through 3. You can return to the sound key during a round and practice missed or revealed answers at the end.
+- The Cache download always saves the illustrated front. When opening `index.html` directly, the image opens in a separate tab so you can save it from there.
+
+## Browser tests
+
+The optional test suite requires Node.js, Google Chrome and Playwright. Run these commands from the project root to test the file preview.
+
+```sh
+npm install --no-save --no-package-lock playwright
+node --test tests/site.cjs
+```
+
+With the local server running, repeat the suite over HTTP to also verify the downloaded file.
+
+```sh
+GFOD_URL=http://127.0.0.1:4173/ node --test tests/site.cjs
+```
 
 ## Editing
 

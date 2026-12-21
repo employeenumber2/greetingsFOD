@@ -109,14 +109,26 @@ sound.onclick = async () => {
 
 // Reader. Zero is the postcard. Only page numbers and settings are saved.
 const pages = [...$('#pages').children];
-let page = Number.parseInt(preference('page'), 10) || 0;
+let page = Math.max(0, Math.min(pages.length, Number.parseInt(preference('page'), 10) || 0));
+function updateBookmark() {
+  const bookmark = $('#bookmark');
+  bookmark.classList.toggle('saved', page > 0);
+  label(bookmark, page ? 'Resume ' + page + '/' + pages.length : 'Book One');
+}
 function showPage(index, focus = true) {
   page = Math.max(0, Math.min(pages.length, index));
   preference('page', String(page));
+  updateBookmark();
   $('#cover').hidden = page !== 0;
   $('#reader').hidden = page === 0;
-  pages.forEach((el, i) => el.hidden = i + 1 !== page);
+  // Keep the controls in one place, even on the shortest page.
+  pages.forEach((el, i) => {
+    el.hidden = false;
+    el.classList.toggle('off-page', i + 1 !== page);
+  });
+  $('#reader').style.setProperty('--progress', (page / pages.length) * 100 + '%');
   $('#page-count').textContent = page + ' / ' + pages.length;
+  $('#previous').setAttribute('aria-label', page === 1 ? 'Back to title page' : 'Previous page');
   label($('#next span'), page === pages.length ? 'Finish' : 'Next');
   if (focus) {
     (page ? $('#pages') : $('#chapter h2')).focus({preventScroll:true});
@@ -125,7 +137,6 @@ function showPage(index, focus = true) {
 }
 $('#begin').onclick = () => showPage(1);
 $('#previous').onclick = () => showPage(page - 1);
-$('#page-count').onclick = () => showPage(0);
 $('#next').onclick = () => {
   if (page < pages.length) showPage(page + 1);
   else {
@@ -133,6 +144,29 @@ $('#next').onclick = () => {
     location.hash = 'home';
   }
 };
+
+// Only horizontal swipes on the prose change pages. Keep browser edge
+// gestures, pinch zoom, vertical scrolling and the explicit Finish action.
+const prose = $('#pages');
+let swipe;
+prose.addEventListener('pointerdown', event => {
+  swipe = null;
+  if (!event.isPrimary || event.pointerType !== 'touch' ||
+      event.clientX < 25 || event.clientX > innerWidth - 25) return;
+  swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+});
+prose.addEventListener('pointercancel', () => swipe = null);
+prose.addEventListener('pointerup', event => {
+  if (swipe?.id !== event.pointerId) return;
+  const dx = event.clientX - swipe.x;
+  const dy = event.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) < Math.max(48, Math.abs(dy) * 2)) return;
+  hold = null;
+  if (dx > 0) showPage(page - 1);
+  else if (page < pages.length) showPage(page + 1);
+});
+
 function setSize(large) {
   $('#reader').classList.toggle('large', large);
   $('#text-size').setAttribute('aria-pressed', String(large));
@@ -143,11 +177,28 @@ $('#text-size').onclick = () => {
   preference('size', large ? 'large' : 'normal');
 };
 
+// Browsers can ignore the download attribute for a local file URL. Leave
+// the reader open in that case and let the browser display the original.
+const postcardLink = $('#cache .action');
+const localFile = location.protocol === 'file:';
+if (localFile) {
+  postcardLink.removeAttribute('download');
+  postcardLink.target = '_blank';
+  postcardLink.rel = 'noopener';
+  postcardLink.querySelector('use').setAttribute('href', '#arrow');
+}
+function postcardAction(back) {
+  const action = localFile ? 'Open image' : 'Save postcard';
+  const front = localFile ? 'Open front' : 'Save front';
+  label(postcardLink.querySelector('span'), back ? front : action);
+}
 function flipPostcard() {
   const back = !$('#card img').hidden;
   $('#card img').hidden = back;
   $('.reverse').hidden = !back;
   $('#card').setAttribute('aria-pressed', String(back));
+  $('#card').setAttribute('aria-label', back ? 'Show front' : 'Flip postcard');
+  postcardAction(back);
   label($('#flip'), back ? 'Show front' : 'Flip postcard');
 }
 $('#card').onclick = $('#flip').onclick = flipPostcard;
@@ -164,68 +215,121 @@ const lesson = [
   ['𐑳', 'u sun', 'oo moon', 'o hot'],
   ['𐑯', 'n net', 'm map', 'ng sing'],
 ];
+// The key, practice rounds and review all share the same pronunciation examples.
+function makeSoundKey() {
+  for (const [word, sounds] of [['Chapter', lesson.slice(0, 5)], ['One', lesson.slice(5)]]) {
+    const row = document.createElement('div');
+    const heading = document.createElement('h3');
+    heading.textContent = word;
+    row.append(heading);
+    for (const [letter, correct] of sounds) {
+      const [sound, example] = correct.split(' ');
+      const item = document.createElement('div');
+      const symbol = document.createElement('span');
+      symbol.className = 'shaw';
+      symbol.textContent = letter;
+      const cue = document.createElement('strong');
+      cue.textContent = sound;
+      const offset = example.indexOf(sound);
+      const hint = document.createElement('span');
+      hint.append(example.slice(0, offset), cue, example.slice(offset + sound.length));
+      item.append(symbol, hint);
+      row.append(item);
+    }
+    $('#sound-key').append(row);
+  }
+}
+
+let round;
 let step = 0;
-let correct = 0;
-let assisted = false;
+const missed = new Set();
 const answers = $('#answers');
+function showLesson(panel) {
+  for (const id of ['study', 'lesson', 'complete']) $('#' + id).hidden = id !== panel;
+}
+function focusLesson() {
+  const target = $('#advance').hidden ? answers.querySelector('button:enabled') : $('#advance');
+  target.focus({preventScroll:true});
+}
 function answer(button, show = false) {
-  if (button.value !== lesson[step][1]) {
-    assisted = true;
+  const current = round[step];
+  if (button.disabled) return;
+  if (show || button.value !== current[1]) missed.add(current);
+  if (button.value !== current[1]) {
     button.disabled = true;
     button.classList.add('wrong');
-    label($('#feedback'), 'Try another sound.');
+    label($('#feedback span'), 'Try another sound.');
+    focusLesson();
     return;
   }
-  if (!assisted && !show) correct++;
   button.classList.add('right');
   for (const choice of answers.children) choice.disabled = true;
   $('#reveal').hidden = true;
   $('#advance').hidden = false;
-  label($('#feedback'), show ? 'Answer shown.' : 'Correct.');
-  $('#advance').focus({preventScroll:true});
+  const [sound, example] = current[1].split(' ');
+  label($('#feedback span'), show ? 'Answer shown. ' : 'Correct. ');
+  $('#example').textContent = current[0] + ' → “' + sound + '” in “' + example + '”';
+  focusLesson();
 }
 function question() {
-  const finished = step === lesson.length;
-  $('#lesson').hidden = finished;
-  $('#complete').hidden = !finished;
-  if (finished) {
-    label($('#result'), correct + ' of ' + lesson.length + ' correct on the first try.');
+  if (step === round.length) {
+    showLesson('complete');
+    const correct = round.length - missed.size;
+    label($('#result'), correct + ' of ' + round.length + ' correct on the first try.');
+    $('#retry').hidden = missed.size === 0;
     $('#complete a').focus({preventScroll:true});
     return;
   }
-  assisted = false;
-  $('#letter').textContent = lesson[step][0];
-  $('#score').textContent = (step + 1) + ' / ' + lesson.length;
+  showLesson('lesson');
+  $('#letter').textContent = round[step][0];
+  $('#score').textContent = (step + 1) + ' / ' + round.length;
   $('#reveal').hidden = false;
   $('#advance').hidden = true;
-  label($('#advance span'), step === lesson.length - 1 ? 'Finish' : 'Next');
-  label($('#feedback'), '');
+  label($('#advance span'), step === round.length - 1 ? 'Finish' : 'Next');
+  $('#example').textContent = '';
+  label($('#feedback span'), '');
   answers.replaceChildren();
-  const remaining = lesson[step].slice(1);
+  const remaining = round[step].slice(1);
   while (remaining.length) {
     const [value] = remaining.splice(Math.floor(Math.random() * remaining.length), 1);
     const [sound, example] = value.split(' ');
     const button = document.createElement('button');
     button.value = value;
     button.textContent = sound;
+    button.setAttribute('aria-label', sound + ' as in ' + example);
     const hint = document.createElement('small');
     hint.textContent = example;
     button.append(hint);
     button.onclick = () => answer(button);
     answers.append(button);
   }
+  focusLesson();
 }
-$('#reveal').onclick = () => answer([...answers.children].find(b => b.value === lesson[step][1]), true);
+function startRound(sounds) {
+  round = sounds;
+  step = 0;
+  missed.clear();
+  question();
+}
+$('#practice').onclick = () => {
+  if (!round) startRound(lesson);
+  else {
+    showLesson('lesson');
+    focusLesson();
+  }
+};
+$('#reference').onclick = () => {
+  showLesson('study');
+  label($('#practice span'), 'Back to practice');
+  $('#principles h2').focus({preventScroll:true});
+};
+$('#reveal').onclick = () => answer([...answers.children].find(b => b.value === round[step][1]), true);
 $('#advance').onclick = () => {
   step++;
   question();
-  if (step < lesson.length) answers.firstElementChild.focus({preventScroll:true});
 };
-$('#replay').onclick = () => {
-  step = correct = 0;
-  question();
-  answers.firstElementChild.focus({preventScroll:true});
-};
+$('#retry').onclick = () => startRound([...missed]);
+$('#replay').onclick = () => startRound(lesson);
 
 // Hash routes keep back/forward working on a plain static host.
 const routes = { home: '', chapter: 'Chapter 1', principles: 'First Principles', cache: 'Cache' };
@@ -312,6 +416,8 @@ window.addEventListener('keydown', event => {
     (page ? $('#next') : $('#begin')).click();
   } else if (route === 'chapter' && event.key === 'ArrowLeft' && page) {
     $('#previous').click();
+  } else if (route === 'principles' && !$('#lesson').hidden && /^[123]$/.test(event.key)) {
+    answers.children[Number(event.key) - 1].click();
   } else if (route === 'home' && /^[123]$/.test(event.key)) {
     runCommand(event.key);
   } else if (/^[a-z]$/i.test(event.key) || event.key === '/') {
@@ -322,5 +428,7 @@ window.addEventListener('keydown', event => {
 
 setSize(preference('size') === 'large');
 setScript(translated);
-question();
+updateBookmark();
+postcardAction(false);
+makeSoundKey();
 navigate();
